@@ -338,7 +338,10 @@ export default function CitizenChallanPage() {
             Dispute Registered Successfully!
           </h2>
           <p style={{ margin: 0, color: "var(--muted)", fontSize: 13 }}>
-            Your complaint has been forwarded to the **Transport Admin** for official verification.
+            Your complaint has been automatically routed to the <strong>Transport Department</strong> for official verification.
+            {submissionSuccess.assigned_officer_name && (
+              <> Assigned Officer: <strong>{submissionSuccess.assigned_officer_name}</strong>.</>
+            )}
           </p>
 
           <div

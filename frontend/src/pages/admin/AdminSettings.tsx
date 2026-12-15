@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import Icon, { IconName } from "../../components/common/Icon";
 import Spinner from "../../components/common/Spinner";
-import { categoryService } from "../../services/services";
-import type { Category } from "../../types";
+import { categoryService, mlService } from "../../services/services";
+import type { Category, MLModelStatus } from "../../types";
 
 export default function AdminSettings() {
   const [categories, setCategories] = useState<Category[]>([]);
@@ -11,11 +11,31 @@ export default function AdminSettings() {
   const [newCat, setNewCat] = useState({ name: "", description: "", icon: "building" });
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState("");
+  const [mlStatus, setMlStatus] = useState<MLModelStatus | null>(null);
+  const [retraining, setRetraining] = useState(false);
+  const [mlMsg, setMlMsg] = useState("");
 
   useEffect(() => {
     setLoading(true);
-    categoryService.list().then(setCategories).catch(() => {}).finally(() => setLoading(false));
+    Promise.all([
+      categoryService.list().then(setCategories).catch(() => {}),
+      mlService.getStatus().then(setMlStatus).catch(() => {}),
+    ]).finally(() => setLoading(false));
   }, []);
+
+  const handleRetrainML = async () => {
+    setRetraining(true);
+    setMlMsg("");
+    try {
+      const updated = await mlService.retrain();
+      setMlStatus(updated);
+      setMlMsg(`✓ Model retrained successfully (${updated.training_samples} samples, ${updated.cv_accuracy ? (updated.cv_accuracy * 100).toFixed(1) + "% CV accuracy" : "ready"}).`);
+    } catch {
+      setMlMsg("✕ Failed to retrain ML model.");
+    } finally {
+      setRetraining(false);
+    }
+  };
 
   const handleCreateCat = async () => {
     if (!newCat.name) return;
@@ -117,6 +137,58 @@ export default function AdminSettings() {
           <button className="primary-button" style={{ marginTop: 12, fontSize: 11, minHeight: 36 }}>
             <Icon name="check" size={14} /> Save SLA settings
           </button>
+        </section>
+        <section className="admin-panel" style={{ padding: 20 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, gap: 12, flexWrap: "wrap" }}>
+            <div>
+              <h3 style={{ margin: 0, fontSize: 14, color: "var(--navy)" }}>ML Auto-Classification &amp; Officer Assignment Engine</h3>
+              <small style={{ color: "var(--muted)", fontSize: 10 }}>
+                Automatically classifies incoming complaints and assigns them to the responsible department &amp; least-loaded officer.
+              </small>
+            </div>
+            <button
+              className="primary-button"
+              style={{ minHeight: 36, fontSize: 11 }}
+              onClick={handleRetrainML}
+              disabled={retraining}
+            >
+              {retraining ? <Spinner /> : <><Icon name="check" size={14} /> Retrain ML Model</>}
+            </button>
+          </div>
+          {mlStatus && (
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 10 }}>
+              <div style={{ border: "1px solid var(--border)", borderRadius: 10, padding: 12 }}>
+                <span style={{ fontSize: 9, color: "var(--muted)", display: "block" }}>5-Fold CV Accuracy</span>
+                <strong style={{ fontSize: 16, color: "var(--teal)" }}>
+                  {mlStatus.cv_accuracy != null ? `${(mlStatus.cv_accuracy * 100).toFixed(1)}%` : "—"}
+                </strong>
+              </div>
+              <div style={{ border: "1px solid var(--border)", borderRadius: 10, padding: 12 }}>
+                <span style={{ fontSize: 9, color: "var(--muted)", display: "block" }}>Macro F1 Score</span>
+                <strong style={{ fontSize: 16, color: "var(--navy)" }}>
+                  {mlStatus.cv_macro_f1 != null ? `${(mlStatus.cv_macro_f1 * 100).toFixed(1)}%` : "—"}
+                </strong>
+              </div>
+              <div style={{ border: "1px solid var(--border)", borderRadius: 10, padding: 12 }}>
+                <span style={{ fontSize: 9, color: "var(--muted)", display: "block" }}>Training Samples</span>
+                <strong style={{ fontSize: 16, color: "var(--navy)" }}>{mlStatus.training_samples}</strong>
+              </div>
+              <div style={{ border: "1px solid var(--border)", borderRadius: 10, padding: 12 }}>
+                <span style={{ fontSize: 9, color: "var(--muted)", display: "block" }}>TF-IDF Features</span>
+                <strong style={{ fontSize: 16, color: "var(--navy)" }}>{mlStatus.vocabulary_size.toLocaleString()}</strong>
+              </div>
+            </div>
+          )}
+          {mlStatus && (
+            <p style={{ margin: "10px 0 0", fontSize: 10, color: "var(--muted)" }}>
+              <strong>Model:</strong> {mlStatus.algorithm} · <strong>Classes:</strong> {mlStatus.classes.join(", ")}
+            </p>
+          )}
+          {mlMsg && (
+            <p style={{ fontSize: 10, color: mlMsg.startsWith("✓") ? "var(--success)" : "var(--error)", margin: "8px 0 0" }}>
+              {mlMsg}
+            </p>
+          )}
         </section>
       </div>
     </div>

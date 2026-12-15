@@ -29,6 +29,7 @@ from app.models.models import (
     UserRole,
 )
 from app.core.utils import generate_reference_number
+from app.services.auto_assign import auto_classify_and_assign_complaint
 from fastapi.security import HTTPAuthorizationCredentials
 
 logger = logging.getLogger(__name__)
@@ -697,6 +698,8 @@ def submit_draft_complaint(
         message=f"Aapki complaint '{complaint.title}' safaltapoorvak jama ki gayi. Reference: {ref}",
     ))
 
+    ml_meta = auto_classify_and_assign_complaint(db, complaint, current_user)
+
     db.commit()
     db.refresh(complaint)
 
@@ -704,5 +707,8 @@ def submit_draft_complaint(
         "success": True,
         "complaint_id": complaint.id,
         "reference_number": ref,
+        "assigned_department": ml_meta.get("department_name"),
+        "assigned_officer": ml_meta.get("officer_name"),
+        "predicted_category": ml_meta.get("predicted_category"),
         "message": f"Aapki complaint safaltapoorvak submit ho gayi! Reference number hai: **{ref}**",
     }

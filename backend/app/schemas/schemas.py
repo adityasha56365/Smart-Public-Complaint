@@ -213,6 +213,12 @@ class ComplaintOut(BaseModel):
     citizen_id: int
     category_id: Optional[int]
     category_name: Optional[str] = None
+    assigned_department_id: Optional[int] = None
+    assigned_department_name: Optional[str] = None
+    assigned_officer_id: Optional[int] = None
+    assigned_officer_name: Optional[str] = None
+    ml_predicted_category: Optional[str] = None
+    ml_confidence: Optional[float] = None
     contact_name: Optional[str] = None
     contact_email: Optional[str] = None
     contact_phone: Optional[str] = None
@@ -221,6 +227,30 @@ class ComplaintOut(BaseModel):
     updated_at: datetime
 
     model_config = {"from_attributes": True}
+
+
+class MLPredictRequest(BaseModel):
+    title: str = ""
+    description: str = ""
+    location_address: Optional[str] = None
+
+
+class MLPredictionItem(BaseModel):
+    category: str
+    department: str
+    confidence: float
+
+
+class MLPredictResponse(BaseModel):
+    predicted_category: str
+    confidence: float
+    category_id: Optional[int] = None
+    predicted_department: str
+    department_id: Optional[int] = None
+    predicted_priority: str
+    priority_confidence: float
+    is_challan_related: bool
+    top_predictions: List[MLPredictionItem] = []
 
 
 class ComplaintDetail(ComplaintOut):

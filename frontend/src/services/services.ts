@@ -9,6 +9,8 @@ import type {
   DashboardStats,
   Department,
   DepartmentWithStats,
+  MLModelStatus,
+  MLPredictionResult,
   Notification,
   PaginatedResponse,
   ReportSummary,
@@ -410,6 +412,27 @@ export const adminService = {
 export const auditService = {
   async list(page = 1, pageSize = 50): Promise<PaginatedResponse<AuditLog>> {
     const { data } = await api.get<PaginatedResponse<AuditLog>>("/audit-logs", { params: { page, page_size: pageSize } });
+    return data;
+  },
+};
+
+export const mlService = {
+  async predict(payload: {
+    title?: string;
+    description?: string;
+    location_address?: string;
+  }): Promise<MLPredictionResult> {
+    const { data } = await api.post<MLPredictionResult>("/ml/predict", payload);
+    return data;
+  },
+
+  async getStatus(): Promise<MLModelStatus> {
+    const { data } = await api.get<MLModelStatus>("/ml/status");
+    return data;
+  },
+
+  async retrain(): Promise<MLModelStatus> {
+    const { data } = await api.post<MLModelStatus>("/ml/retrain");
     return data;
   },
 };

@@ -36,15 +36,16 @@ Traditional municipal complaint and traffic dispute management in Indian cities 
 1. **Citizen Portal (`/`):**
    - 5-step guided reporting with pinpoint OpenStreetMap coordinate pinning.
    - Smart AI Priority Prediction (auto-identifies critical hazards vs. routine maintenance).
+   - **Zero-Touch Automated Routing:** Submitted complaints are automatically classified by the backend ML engine and assigned to the right department and officer.
    - **Dedicated Challan Dispute Filing** with strict evidence standards (Vehicle front/back photos, RC copy, payment proof).
    - In-app bilingual switching (English/Hindi) and floating AI Assistant (*JanSahayak* powered by Google Gemini).
 
 2. **Transport Department Portal (`/transport-admin`):**
-   - Dedicated jurisdiction workbench isolated from general civic complaints.
+   - Dedicated jurisdiction workbench isolated from general civic complaints with automatic officer assignment upon dispute submission.
    - Complete audit trail of traffic citations, photographic evidence comparison, and structured dispute verdicts (Approve Waiver, Reject Dispute, Request Citizen Info).
 
 3. **Municipal Admin & Staff Portal (`/admin`):**
-   - Real-time queue management across civic departments (Roads, Sanitation, Water, Electricity).
+   - Real-time queue management across civic departments (Roads, Sanitation, Water, Drainage, Electrical, Parks) with live ML auto-assignment visibility and model retraining controls in System Settings.
    - Strict Finite State Machine (FSM) enforcing valid status transitions (`submitted` ➔ `under_review` ➔ `assigned` ➔ `in_progress` ➔ `resolved`).
    - SLA breach alerts, officer workbenches, and system-wide audit logs.
 
@@ -67,6 +68,7 @@ flowchart TD
         ComplaintsAPI["/complaints (CRUD, Lifecycle, State Machine)"]
         ChallanAPI["/challan-complaints & /transport (Disputes & Evidence)"]
         ChatAPI["/chat (Gemini AI Integration)"]
+        MLRouter["/ml & Auto-Assign Engine (TF-IDF + Softmax Classifier)"]
         OfficesAPI["/offices & /departments (Civic Infrastructure)"]
     end
 
@@ -78,9 +80,11 @@ flowchart TD
     end
 
     CitizenPortal & TransportPortal & AdminPortal & JanSahayak --> AuthMiddleware
-    AuthMiddleware --> ComplaintsAPI & ChallanAPI & ChatAPI & OfficesAPI
+    AuthMiddleware --> ComplaintsAPI & ChallanAPI & ChatAPI & OfficesAPI & MLRouter
+    ComplaintsAPI & ChallanAPI & ChatAPI --> MLRouter
     ComplaintsAPI --> T_Complaints & T_Audit
     ChallanAPI --> T_Challans & T_Audit
+    MLRouter --> T_Users & T_Complaints & T_Challans & T_Audit
     AuthMiddleware --> T_Users
 ```
 
@@ -113,6 +117,29 @@ The platform features a dedicated, structured traffic challan appeal engine desi
 
 ---
 
+## 🤖 3.5 ML-Powered Automated Classification & Officer Assignment
+
+To eliminate manual triage bottlenecks in the Admin and Transport dashboards, Civicly includes a built-in Machine Learning routing pipeline (`backend/app/ml/` & `backend/app/services/auto_assign.py`):
+
+- **ML Model:** **TF-IDF Vectorizer** (sublinear TF, smooth IDF, word unigrams + bigrams + character 3–4 n-grams) paired with **L2-Regularized Multinomial Logistic Regression (Softmax Classifier)**.
+- **Zero Heavy Dependencies & Low Latency:** Pure-Python implementation (`<2ms` inference per complaint) with serialized artifact caching (`backend/app/ml/model_artifact.json`) for seamless local and Vercel serverless execution.
+- **Bilingual / Hinglish Support:** Trained on 318 curated labeled civic & traffic samples covering English and transliterated Hindi (Hinglish) across 7 classes:
+  - `Roads & Potholes` ➔ `Roads & Infrastructure`
+  - `Garbage & Sanitation` ➔ `Solid Waste Management`
+  - `Water Supply` ➔ `Water Supply`
+  - `Streetlights` *(including electricity/power/transformer issues)* ➔ `Electrical Maintenance`
+  - `Parks & Public Property` ➔ `Parks & Recreation`
+  - `Drainage & Sewage` ➔ `Storm Water Drains`
+  - `Traffic & Challan` ➔ `Transport Department`
+- **Model Accuracy:** **94.03%** 5-fold stratified cross-validation accuracy (`0.94` Macro-F1).
+- **Load-Balanced Officer Assignment:** Automatically resolves the responsible department, selects the active officer with the **fewest open complaints** in that department, updates status (`assigned` for municipal complaints, `under_review` for challan disputes), notifies both the assigned officer and citizen, and records an `AuditLog` entry.
+- **Admin ML Endpoints & Controls:**
+  - `POST /api/v1/ml/predict` — Real-time category, department, and priority prediction.
+  - `GET /api/v1/ml/status` — Live CV accuracy, Macro-F1, vocabulary size, and per-class metrics.
+  - `POST /api/v1/ml/retrain` — Retrain the classifier from the base corpus + categorized database complaints (available directly in Admin **System Settings**).
+
+---
+
 ## 🛠️ 4. Technology Stack
 
 | Layer | Technology | Key Highlights |
@@ -123,6 +150,7 @@ The platform features a dedicated, structured traffic challan appeal engine desi
 | **Backend API** | Python 3.11+, FastAPI, Pydantic v2 | High-concurrency async endpoints, auto Swagger UI docs |
 | **Database & ORM** | PostgreSQL 14+, SQLAlchemy 2.0, Alembic | 14 relational tables, foreign key cascades, auto-migrations |
 | **Security & Auth** | JWT (HS256), Passlib, Bcrypt (72-byte safe) | Role-Based Access Control, token expiry auto-logout |
+| **Machine Learning** | TF-IDF + Multinomial Logistic Regression (Softmax) | Automated complaint classification, load-balanced officer assignment, live retraining |
 | **Artificial Intelligence** | Google Gemini 3.1 Flash / Heuristics | Real-time chat assistant (*JanSahayak*) + Smart Priority Predictor |
 
 ---
@@ -135,6 +163,8 @@ Reviewers can test each distinct user experience using these pre-seeded accounts
 |---|---|---|---|---|
 | 👑 **Public Administration** | Super Administrator | `admin@civicly.app` | `AdminSecure2026!` | `/admin` |
 | 🚦 **Transport Department** | Transport Admin | `transport.admin@civicly.app` | `Transport@123` | `/transport-admin` |
+| 🚦 **Transport Department** | Transport Officer / Supervisor | `transport.officer@civicly.app` / `transport.supervisor@civicly.app` | `Transport@123` | `/transport-admin` |
+| 👷 **Municipal Departments** | Department Officers *(Roads, Waste, Water, Drainage, Electrical, Parks)* | `roads.officer@civicly.app`, `waste.officer@civicly.app`, `water.officer@civicly.app`, `drainage.officer@civicly.app`, `electrical.officer@civicly.app`, `parks.officer@civicly.app` | `Officer@123` | `/admin` |
 | 👤 **Citizen Portal** | Citizen User | Register in 10s via UI | Custom | `/` |
 
 ---
@@ -179,7 +209,7 @@ cd "Smart-Public-Complaint"
 4. Run migrations and seed database:
    ```powershell
    alembic upgrade head
-   python seed.py
+   python seed.py --password YOUR_ADMIN_PASSWORD
    ```
 5. Start FastAPI development server:
    ```powershell
@@ -205,7 +235,7 @@ cd "Smart-Public-Complaint"
 
 ## 🧪 7. Automated Test Suite
 
-Backend integrity is protected by 21 automated tests covering authentication, citizen ownership security, state machine transitions, and dispute workflows:
+Backend integrity is protected by **44 automated tests** covering authentication, citizen ownership security, state machine transitions, challan dispute workflows, ML classification accuracy (5-fold CV), and automated load-balanced officer assignment:
 
 ```powershell
 cd backend

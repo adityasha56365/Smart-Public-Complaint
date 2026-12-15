@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.core.deps import get_current_user, require_citizen
 from app.db.session import get_db
+from app.services.auto_assign import auto_assign_challan_complaint
 from app.models.models import (
     ChallanComplaint,
     ChallanDisputeReason,
@@ -209,6 +210,9 @@ def create_challan_complaint(
         message=f"Your dispute for challan {clean_challan} has been registered with reference ID {ref_id}.",
     )
     db.add(notif)
+
+    # Automatically route to Transport Department and least-loaded Transport Officer
+    auto_assign_challan_complaint(db, complaint, current_user)
 
     db.commit()
     db.refresh(complaint)

@@ -37,6 +37,14 @@ export default function ComplaintDetailPage({ id, close }: { id: number; close: 
     );
   }
 
+  const formatTimelineNote = (reason?: string | null, changedByName?: string | null) => {
+    if (!reason) return changedByName ? `Updated by ${changedByName}` : "";
+    const cleaned = reason
+      .replace(/^Auto-assigned via ML \([^)]*\)\s*to\s*/i, "Assigned to ")
+      .replace(/^Auto-routed via ML \([^)]*\)\s*to\s*/i, "Assigned to ");
+    return cleaned;
+  };
+
   const timelineItems = complaint.status_history.map(h => ({
     label: h.new_status.replace(/_/g, " "),
     time: new Date(h.created_at).toLocaleString("en-IN", {
@@ -45,7 +53,7 @@ export default function ComplaintDetailPage({ id, close }: { id: number; close: 
       hour: "2-digit",
       minute: "2-digit",
     }),
-    note: h.reason || (h.changed_by_name ? `Updated by ${h.changed_by_name}` : ""),
+    note: formatTimelineNote(h.reason, h.changed_by_name),
     isCurrent: false,
   }));
   if (timelineItems.length > 0) timelineItems[timelineItems.length - 1].isCurrent = true;

@@ -91,6 +91,7 @@ export default function AdminComplaints({ openComplaint }: { openComplaint: (id:
     { label: "All complaints", value: "" },
     { label: "New", value: "submitted" },
     { label: "Under review", value: "under_review" },
+    { label: "Assigned", value: "assigned" },
     { label: "In progress", value: "in_progress" },
     { label: "Awaiting info", value: "awaiting_info" },
     { label: "Resolved", value: "resolved" },
@@ -167,7 +168,7 @@ export default function AdminComplaints({ openComplaint }: { openComplaint: (id:
           <button
             className="secondary-button"
             style={{ height: 36, fontSize: 10, padding: "0 10px" }}
-            onClick={fetchData}
+            onClick={() => fetchData()}
           >
             <Icon name="arrow" size={14} /> Refresh
           </button>
@@ -180,6 +181,7 @@ export default function AdminComplaints({ openComplaint }: { openComplaint: (id:
                 <th><input type="checkbox" aria-label="Select all" /></th>
                 <th>Complaint</th>
                 <th>Location</th>
+                <th>Assigned To</th>
                 <th>Status</th>
                 <th>Priority</th>
                 <th>Updated</th>
@@ -211,6 +213,14 @@ export default function AdminComplaints({ openComplaint }: { openComplaint: (id:
                     {c.location_address || "—"}
                     <small>{new Date(c.created_at).toLocaleDateString("en-IN")}</small>
                   </td>
+                  <td>
+                    <strong style={{ fontSize: 11, color: "var(--navy)", display: "block" }}>
+                      {c.assigned_officer_name || "Unassigned"}
+                    </strong>
+                    <small style={{ color: "var(--muted)", fontSize: 10 }}>
+                      {c.assigned_department_name || "Pending dept"}
+                    </small>
+                  </td>
                   <td><Status value={c.status} /></td>
                   <td><span className={`priority ${c.priority}`}><i></i>{c.priority}</span></td>
                   <td>{new Date(c.updated_at).toLocaleString("en-IN")}</td>
@@ -221,7 +231,7 @@ export default function AdminComplaints({ openComplaint }: { openComplaint: (id:
               ))}
               {!loading && filtered.length === 0 && (
                 <tr>
-                  <td colSpan={7} style={{ textAlign: "center", padding: 24, color: "var(--muted)" }}>
+                  <td colSpan={8} style={{ textAlign: "center", padding: 24, color: "var(--muted)" }}>
                     No complaints found.
                   </td>
                 </tr>

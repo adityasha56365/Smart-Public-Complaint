@@ -7,6 +7,7 @@ from app.api.v1.auth import router as auth_router
 from app.api.v1.challan import router as challan_router
 from app.api.v1.chat import router as chat_router
 from app.api.v1.complaints import router as complaints_router
+from app.api.v1.ml import router as ml_router
 from app.api.v1.offices import router as offices_router
 from app.api.v1.transport import router as transport_router
 from app.api.v1.admin import (
@@ -136,6 +137,7 @@ for pfx in ["/api/v1", "/v1"]:
     app.include_router(challan_router, prefix=pfx)
     app.include_router(transport_router, prefix=pfx)
     app.include_router(offices_router, prefix=pfx)
+    app.include_router(ml_router, prefix=pfx)
     app.include_router(dept_router, prefix=pfx)
     app.include_router(cat_router, prefix=pfx)
     app.include_router(users_router, prefix=pfx)

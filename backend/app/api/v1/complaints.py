@@ -45,6 +45,7 @@ from app.schemas.schemas import (
     StatusHistoryOut,
 )
 from app.core.config import settings
+from app.services.auto_assign import auto_classify_and_assign_complaint
 
 router = APIRouter(prefix="/complaints", tags=["complaints"])
 
@@ -92,8 +93,14 @@ def _attachment_to_out(att: ComplaintAttachment, complaint_id: int, request: Opt
     )
 
 
-def _complaint_to_out(c: Complaint, request: Optional[Request] = None, include_attachment_data: bool = True) -> ComplaintOut:
+def _complaint_to_out(
+    c: Complaint,
+    request: Optional[Request] = None,
+    include_attachment_data: bool = True,
+    ml_meta: Optional[dict] = None,
+) -> ComplaintOut:
     atts = [_attachment_to_out(a, c.id, request, include_data=include_attachment_data) for a in (c.attachments or [])]
+    active_assign = next((a for a in (c.assignments or []) if a.is_active), None)
     return ComplaintOut(
         id=c.id,
         reference_number=c.reference_number,
@@ -112,6 +119,16 @@ def _complaint_to_out(c: Complaint, request: Optional[Request] = None, include_a
         citizen_id=c.citizen_id,
         category_id=c.category_id,
         category_name=c.category.name if c.category else None,
+        assigned_department_id=active_assign.department_id if active_assign else None,
+        assigned_department_name=(
+            active_assign.department.name if active_assign and active_assign.department else (ml_meta.get("department_name") if ml_meta else None)
+        ),
+        assigned_officer_id=active_assign.officer_id if active_assign else None,
+        assigned_officer_name=(
+            active_assign.officer.full_name if active_assign and active_assign.officer else (ml_meta.get("officer_name") if ml_meta else None)
+        ),
+        ml_predicted_category=ml_meta.get("predicted_category") if ml_meta else None,
+        ml_confidence=ml_meta.get("confidence") if ml_meta else None,
         contact_name=c.contact_name,
         contact_email=c.contact_email,
         contact_phone=c.contact_phone,
@@ -170,9 +187,13 @@ def create_complaint(
     db.add(history)
     _notify(db, current_user.id, complaint.id, "Complaint submitted",
             f"Your complaint '{complaint.title}' has been submitted. Reference: {ref}")
+
+    # Automated ML classification & department/officer assignment
+    ml_meta = auto_classify_and_assign_complaint(db, complaint, current_user)
+
     db.commit()
     db.refresh(complaint)
-    return _complaint_to_out(complaint, request, include_attachment_data=True)
+    return _complaint_to_out(complaint, request, include_attachment_data=True, ml_meta=ml_meta)
 
 
 @router.get("", response_model=dict)
@@ -212,6 +233,8 @@ def list_complaints(
         .options(
             joinedload(Complaint.category),
             selectinload(Complaint.attachments).defer(ComplaintAttachment.file_data),
+            selectinload(Complaint.assignments).joinedload(ComplaintAssignment.officer),
+            selectinload(Complaint.assignments).joinedload(ComplaintAssignment.department),
         )
     )
     if filters:

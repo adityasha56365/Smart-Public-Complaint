@@ -101,18 +101,16 @@ def seed(email: str, password: str, full_name: str = "Super Administrator"):
             )
             db.add(t_admin)
             print(f"Created Transport Admin: {transport_admin_email}")
-        else:
-            t_admin.role = UserRole.transport_admin
-            t_admin.hashed_password = hash_password("Transport@123")
 
         # Create default Transport Officer
         transport_officer_email = "transport.officer@civicly.app"
-        if not db.query(User).filter(User.email == transport_officer_email).first():
+        t_officer = db.query(User).filter(User.email == transport_officer_email).first()
+        if not t_officer:
             t_officer = User(
                 full_name="Rajesh Verma (Transport Officer)",
                 email=transport_officer_email,
                 hashed_password=hash_password("Transport@123"),
-                role=UserRole.transport_admin,
+                role=UserRole.transport_officer,
                 department_id=dept_map.get("Transport Department"),
                 is_active=True,
             )
@@ -126,12 +124,33 @@ def seed(email: str, password: str, full_name: str = "Super Administrator"):
                 full_name="Meena Iyer (Transport Supervisor)",
                 email=transport_supervisor_email,
                 hashed_password=hash_password("Transport@123"),
-                role=UserRole.transport_admin,
+                role=UserRole.transport_supervisor,
                 department_id=dept_map.get("Transport Department"),
                 is_active=True,
             )
             db.add(t_supervisor)
             print(f"Created Transport Supervisor: {transport_supervisor_email}")
+
+        # Create default Municipal Department Officers for automated ML routing
+        DEFAULT_OFFICERS = [
+            ("Vikram Singh (Roads Officer)", "roads.officer@civicly.app", "Roads & Infrastructure"),
+            ("Priya Nair (Sanitation Officer)", "waste.officer@civicly.app", "Solid Waste Management"),
+            ("Arjun Deshmukh (Water Officer)", "water.officer@civicly.app", "Water Supply"),
+            ("Kavita Joshi (Drainage Officer)", "drainage.officer@civicly.app", "Storm Water Drains"),
+            ("Suresh Kulkarni (Electrical Officer)", "electrical.officer@civicly.app", "Electrical Maintenance"),
+            ("Anjali Kapoor (Parks Officer)", "parks.officer@civicly.app", "Parks & Recreation"),
+        ]
+        for off_name, off_email, off_dept in DEFAULT_OFFICERS:
+            if not db.query(User).filter(User.email == off_email).first():
+                db.add(User(
+                    full_name=off_name,
+                    email=off_email,
+                    hashed_password=hash_password("Officer@123"),
+                    role=UserRole.officer,
+                    department_id=dept_map.get(off_dept),
+                    is_active=True,
+                ))
+                print(f"Created Department Officer: {off_email} -> {off_dept}")
 
         db.commit()
         print("Seed complete.")

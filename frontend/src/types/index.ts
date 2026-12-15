@@ -51,6 +51,12 @@ export interface Complaint {
   citizen_id: number;
   category_id: number | null;
   category_name: string | null;
+  assigned_department_id?: number | null;
+  assigned_department_name?: string | null;
+  assigned_officer_id?: number | null;
+  assigned_officer_name?: string | null;
+  ml_predicted_category?: string | null;
+  ml_confidence?: number | null;
   contact_name?: string | null;
   contact_email?: string | null;
   contact_phone?: string | null;
@@ -225,4 +231,34 @@ export interface MapComplaintMarker {
   location_lat: number;
   location_lng: number;
   created_at: string;
+}
+
+export interface MLPredictionItem {
+  category: string;
+  department: string;
+  confidence: number;
+}
+
+export interface MLPredictionResult {
+  predicted_category: string;
+  confidence: number;
+  category_id: number | null;
+  predicted_department: string;
+  department_id: number | null;
+  predicted_priority: string;
+  priority_confidence: number;
+  is_challan_related: boolean;
+  top_predictions: MLPredictionItem[];
+}
+
+export interface MLModelStatus {
+  is_trained: boolean;
+  algorithm: string;
+  vocabulary_size: number;
+  classes: string[];
+  training_samples: number;
+  priority_training_samples?: number;
+  cv_accuracy?: number | null;
+  cv_macro_f1?: number | null;
+  db_samples_incorporated?: number;
 }
