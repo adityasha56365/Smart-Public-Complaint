@@ -199,12 +199,6 @@ cd "Smart-Public-Complaint"
    ```
 3. Create `.env` in `backend/`:
    ```ini
-   APP_ENV=development
-   DATABASE_URL=postgresql+psycopg2://postgres:YOUR_PASSWORD@localhost:5432/smart_public_complaint
-   SECRET_KEY=generate_with_python_secrets_token_hex_32
-   ACCESS_TOKEN_EXPIRE_MINUTES=120
-   FRONTEND_ORIGINS=http://localhost:8443,http://localhost:5173
-   GEMINI_API_KEY=YOUR_OPTIONAL_GEMINI_API_KEY
    ```
 4. Run migrations and seed database:
    ```powershell
